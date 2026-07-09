@@ -1,0 +1,26 @@
+{
+  "_comment": "ตั้งค่าหน้าตา (ไม่ใช่ secret). token/webhook จริงอยู่ใน secrets.local.json (เครื่องนี้) หรือ GitHub Secrets (คลาวด์) แทน — ดู README.txt หัวข้อ 'รันแบบ 24 ชม. ผ่าน GitHub Actions'",
+  "webhook_url": "",
+
+  "username": "Daily Reminder จากหวัง ⏰",
+  "avatar_url": "",
+
+  "footer_text": "ตารางกิจวัตรประจำวัน",
+  "show_time_range": true,
+  "mention": "<@893876974806790186>",
+
+  "_comment_bot": "ใส่ 2 อันนี้เพื่อให้บอทติ๊ก ✅ ให้เองอัตโนมัติ (ไม่ใส่ก็ได้ ระบบยังทำงานปกติ แค่ไม่มีติ๊กถูก)",
+  "bot_token": "",
+  "channel_id": "",
+
+  "check_interval_seconds": 15,
+  "log_file": "notifier.log",
+
+  "_comment_line": "แจ้งเตือนคู่ไป LINE ด้วย (ดูวิธีตั้งค่าใน README.txt)",
+  "line": {
+    "enabled": true,
+    "channel_access_token": "",
+    "mode": "broadcast",
+    "to": []
+  }
+}
