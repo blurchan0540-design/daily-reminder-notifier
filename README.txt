@@ -66,3 +66,55 @@ LINE Notify ปิดตัวไปแล้ว (มี.ค. 2025) ตอนน
   ถ้าตาราง schedule.json ยิงถี่ (เช่นวันละ 9 ช่วง = ~270/เดือน) อาจเกินโควตาฟรีในบางเดือน
   ถ้าเกิน LINE จะไม่ส่งข้อความเพิ่มจนกว่าจะขึ้นรอบเดือนใหม่ (เช็คโควตาได้ที่ LINE Official Account Manager)
 - ข้อความ LINE เป็น plain text (ไม่มีรูป/สี embed แบบ Discord) เพื่อความเรียบง่ายและลดจุดพัง
+
+=====================================
+รันแบบ 24 ชม. ผ่าน GitHub Actions (ไม่ต้องเปิดคอมทิ้งไว้)
+=====================================
+
+ปัญหาเดิม: notifier.py แบบ start_notifier_silent.vbs ต้องมี process ค้างอยู่บนคอมเครื่องนี้
+ตลอดเวลา ถ้าปิดคอม/พักเครื่อง มันก็หยุดแจ้งเตือนไปด้วย
+
+ทางแก้: ย้ายไปให้ GitHub Actions เป็นคนกดยิงแทนทุก 5 นาที (ฟรี, ทำงานบนคลาวด์ของ GitHub
+ไม่ต้องพึ่งคอมเครื่องนี้เลย) โค้ดถูกปรับให้รองรับแล้ว:
+- คำสั่งใหม่ "py notifier.py once" -> เช็คครั้งเดียวว่าตอนนี้ตรงกับ event ไหนใน schedule.json
+  ไหม (จับคู่แบบ "ช่วง 5 นาที" เผื่อ GitHub cron มาไม่ตรงวินาที) แล้วจบโปรแกรมทันที (ไม่วนลูป)
+- ไฟล์ .github/workflows/notify.yml -> สั่ง GitHub รัน "py notifier.py once" ทุก 5 นาทีอัตโนมัติ
+- token/webhook จริงไม่ได้เก็บใน config.json ที่ push ขึ้น repo แล้ว (ย้ายไป secrets.local.json
+  ซึ่งอยู่ใน .gitignore สำหรับรันบนเครื่องนี้เอง) ฝั่งคลาวด์จะอ่านจาก "GitHub Secrets" แทน
+  ผ่าน environment variable (DISCORD_WEBHOOK_URL, DISCORD_BOT_TOKEN, DISCORD_CHANNEL_ID,
+  LINE_CHANNEL_ACCESS_TOKEN)
+
+ทำไมต้องเป็น repo แบบ public
+- GitHub Actions คิดเวลาเป็นนาที (ปัดขึ้นนาทีถัดไปเสมอ แม้รันจริงแค่ไม่กี่วินาที) เช็คทุก 5
+  นาที = ~8,640 นาที/เดือน ซึ่งเกินโควตาฟรีของ private repo (2,000 นาที/เดือน) มาก
+  ถ้าใช้ private repo ต่อจะเริ่มมีค่าใช้จ่ายจริง (~$0.008/นาทีส่วนเกิน)
+- ส่วน public repo รัน GitHub Actions ได้ฟรีไม่จำกัดเวลา จึงเลือกใช้ public
+- token/webhook ปลอดภัยอยู่ดีแม้ repo จะ public เพราะเก็บอยู่ใน "GitHub Secrets" ซึ่งไม่โชว์ใน
+  โค้ด/log ที่ใครเห็นได้ สิ่งเดียวที่เป็น public คือ schedule.json (ตารางกิน/กิจวัตรประจำวัน),
+  notifier.py, config.json (ไม่มี token อยู่แล้ว)
+
+สถานะปัจจุบัน (ทำเสร็จแล้ว)
+- Repo: https://github.com/blurchan0540-design/daily-reminder-notifier (public)
+- ตั้ง GitHub Secrets ครบแล้วทั้ง 4 ตัว (DISCORD_WEBHOOK_URL, DISCORD_BOT_TOKEN,
+  DISCORD_CHANNEL_ID, LINE_CHANNEL_ACCESS_TOKEN)
+- ทดสอบรัน workflow แล้วผ่าน (อ่าน secret ได้ถูกต้อง, คำนวณเวลาไทยถูกต้อง)
+- ปิด notifier ตัวเดิมที่รันบนคอมเครื่องนี้แล้ว + ลบ shortcut ออกจาก Startup แล้ว
+  (กันไม่ให้ยิงซ้ำกับ GitHub Actions) ถ้าอยากกลับไปรันบนเครื่องเองอีกครั้ง ดับเบิลคลิก
+  start_notifier_silent.vbs ได้ตามปกติ แต่ระวังจะยิงซ้ำกับฝั่งคลาวด์
+
+ขั้นตอนถ้าต้องตั้งใหม่ในอนาคต (เช่น ย้ายเครื่อง หรือสร้าง repo ใหม่)
+1. git init ในโฟลเดอร์นี้ (หรือ clone repo เดิมกลับมา)
+2. gh repo create <ชื่อ> --public --source=. --remote=origin แล้ว git push -u origin main
+3. เข้า repo บน GitHub -> Settings -> Secrets and variables -> Actions -> New repository secret
+   ใส่ทีละตัว (ค่าจริงอยู่ใน secrets.local.json บนเครื่องนี้):
+   - DISCORD_WEBHOOK_URL, DISCORD_BOT_TOKEN, DISCORD_CHANNEL_ID, LINE_CHANNEL_ACCESS_TOKEN
+4. ไปที่แท็บ "Actions" -> กด "Run workflow" ที่ workflow "Daily reminder notifier" เพื่อทดสอบ
+5. เช็คผลได้ที่แท็บ Actions -> คลิกเข้าไปดู log ของแต่ละรอบว่าเจอ event ตรงเวลาไหมและยิงสำเร็จไหม
+   ถ้าจะแก้ schedule.json/config.json ต่อ ให้แก้ในเครื่องนี้แล้ว git add -A && git commit && git push
+   (GitHub Actions จะดึงโค้ดล่าสุดของ repo มารันทุกครั้งอัตโนมัติ ไม่ต้องทำอะไรเพิ่ม)
+
+ข้อจำกัดของแนวทาง GitHub Actions
+- เวลาที่แจ้งเตือนจริงอาจคลาดเคลื่อนได้ 1-10 นาทีในบางช่วง (GitHub เอกสารระบุว่า scheduled
+  workflow อาจถูกดีเลย์ช่วงโหลดสูง) ต่างจากตอนรันบนเครื่องตัวเองที่ตรงเวลาเป๊ะวินาที
+- ถ้าดีเลย์ข้ามช่วง 5 นาทีไปเลย (ยกเว้นกรณีร้ายแรง) มีโอกาสพลาด 1 รอบแจ้งเตือนของ event นั้น
+  ในวันนั้นได้ (ของเก่าที่รันบนคอมเครื่องตัวเองไม่มีปัญหานี้ เพราะเช็คถี่ทุก 15 วินาที)
